@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Shift Calendar for 4 Crews</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; }
+        #calendar { margin: 20px auto; border-collapse: collapse; }
+        #calendar th, #calendar td { border: 1px solid #ddd; padding: 10px; width: 140px; height: 120px; vertical-align: top; }
+        #calendar th { background-color: #f2f2f2; }
+        .today { background-color: #ffffcc; }
+        .header { font-size: 1.2em; margin: 10px; }
+        button { margin: 5px; padding: 8px 12px; }
+        .shift-info { font-size: 0.85em; }
+        .day-shift { color: blue; }
+        .night-shift { color: red; }
+        .info { max-width: 800px; margin: 10px auto; }
+    </style>
+</head>
+<body>
+    <h1>Interactive Shift Calendar: 4 Crews, 12-Hour Shifts</h1>
+    <div class="info">
+        <p>Schedule: 4 days on (6 AM–6 PM), 4 days off, 4 nights on (6 PM–6 AM), 4 days off. Rotation starts August 23, 2025, with Terence & Tyler (C) on days, Corey & Phillip (A) on nights. On August 27, 2025, Keenon & Dewayne (B) start days, Joshua & Brennan (D) start nights. Navigate months/years to view shifts. Days before August 23 show no shifts.</p>
+    </div>
+    <div class="header">
+        <button onclick="prevYear()">◀◀ Year</button>
+        <button onclick="prevMonth()">◀ Month</button>
+        <span id="monthYear"></span>
+        <button onclick="nextMonth()">Month ▶</button>
+        <button onclick="nextYear()">Year ▶▶</button>
+    </div>
+    <table id="calendar">
+        <thead>
+            <tr>
+                <th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th>
+            </tr>
+        </thead>
+        <tbody id="calendarBody"></tbody>
+    </table>
+
+    <script>
+        // Define the cycle start date (August 23, 2025)
+        const startDate = new Date(2025, 7, 23); // Year, Month (0-indexed), Day
+        const crews = [
+            'Corey & Phillip (A)',
+            'Keenon & Dewayne (B)',
+            'Terence & Tyler (C)',
+            'Joshua & Brennan (D)'
+        ];
+        const offsets = [4, 8, 0, 12]; // Adjusted for Crew C on days, Crew A on nights on Aug 23
+        const cycleLength = 16;
+
+        // Current date for highlighting (August 21, 2025)
+        const today = new Date(2025, 7, 21);
+
+        let currentYear = today.getFullYear();
+        let currentMonth = today.getMonth();
+
+        function getShift(crewPos) {
+            if (crewPos < 4) return 'Day';
+            else if (crewPos < 8) return 'Off';
+            else if (crewPos < 12) return 'Night';
+            else return 'Off';
+        }
+
+        function getShiftsForDay(date) {
+            const msPerDay = 86400000;
+            const daysSinceStart = Math.floor((date - startDate) / msPerDay);
+            if (daysSinceStart < 0) return { day: '', night: '' }; // No shifts before start date
+            const pos = daysSinceStart % cycleLength >= 0 ? daysSinceStart % cycleLength : daysSinceStart % cycleLength + cycleLength;
+
+            let dayCrew = '';
+            let nightCrew = '';
+
+            for (let i = 0; i < crews.length; i++) {
+                const crewPos = (pos + offsets[i]) % cycleLength;
+                const shift = getShift(crewPos);
+                if (shift === 'Day') dayCrew = crews[i];
+                if (shift === 'Night') nightCrew = crews[i];
+            }
+
+            return { day: dayCrew, night: nightCrew };
+        }
+
+        function renderCalendar() {
+            const monthYear = document.getElementById('monthYear');
+            const calendarBody = document.getElementById('calendarBody');
+            calendarBody.innerHTML = '';
+
+            monthYear.textContent = `${new Date(currentYear, currentMonth).toLocaleString('default', { month: 'long' })} ${currentYear}`;
+
+            const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+            const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            let row = document.createElement('tr');
+            for (let i = 0; i < firstDay; i++) {
+                const cell = document.createElement('td');
+                row.appendChild(cell);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                if (row.children.length === 7) {
+                    calendarBody.appendChild(row);
+                    row = document.createElement('tr');
+                }
+
+                const cell = document.createElement('td');
+                const date = new Date(currentYear, currentMonth, day);
+                const shifts = getShiftsForDay(date);
+
+                cell.innerHTML = `
+                    <div>${day}</div>
+                    <div class="shift-info">
+                        <span class="day-shift">Day: ${shifts.day || 'None'}</span><br>
+                        <span class="night-shift">Night: ${shifts.night || 'None'}</span>
+                    </div>
+                `;
+
+                if (date.toDateString() === today.toDateString()) {
+                    cell.classList.add('today');
+                }
+
+                row.appendChild(cell);
+            }
+
+            if (row.children.length > 0) {
+                calendarBody.appendChild(row);
+            }
+        }
+
+        function prevMonth() {
+            currentMonth--;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            }
+            renderCalendar();
+        }
+
+        function nextMonth() {
+            currentMonth++;
+            if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            renderCalendar();
+        }
+
+        function prevYear() {
+            currentYear--;
+            renderCalendar();
+        }
+
+        function nextYear() {
+            currentYear++;
+            renderCalendar();
+        }
+
+        // Initial render
+        renderCalendar();
+    </script>
+</body>
+</html>
